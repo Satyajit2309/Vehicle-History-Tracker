@@ -80,12 +80,19 @@ const getMyGarage = async (req, res) => {
 const approveGarage = async (req, res) => {
   try {
     const { wallet } = req.params;
-    const checksumWallet = toChecksumAddress(wallet);
-    const lowerWallet = wallet.toLowerCase();
+    
+    console.log('Received wallet parameter for approval:', wallet);
+    
+    // Validate it's a proper address (should be the garage's wallet, not private key)
+    if (!wallet || !/^0x[a-fA-F0-9]{40}$/.test(wallet)) {
+      console.error('Invalid wallet address format:', wallet);
+      return res.status(400).json({ error: 'Invalid wallet address format. Expected a public address (0x...).' });
+    }
 
-    const garage = await Garage.findOne({ wallet: lowerWallet });
+    const garage = await Garage.findOne({ wallet: wallet.toLowerCase() });
     if (!garage) {
-      return res.status(404).json({ error: 'Garage application not found' });
+      console.error('Garage not found for wallet:', wallet);
+      return res.status(404).json({ error: 'Garage application not found for this wallet address' });
     }
 
     if (garage.status === 'APPROVED') {
@@ -93,8 +100,10 @@ const approveGarage = async (req, res) => {
     }
 
     // Connect with admin wallet to call blockchain
-    const { rpcUrl, chainId } = require('../config/env');
+    const { rpcUrl, chainId, privateKeyAdmin } = require('../config/env');
     const provider = new ethers.JsonRpcProvider(rpcUrl, chainId);
+    
+    // IMPORTANT: Use the admin's PRIVATE KEY to sign the transaction
     const adminSigner = new ethers.Wallet(privateKeyAdmin, provider);
     
     const addresses = require('../../../shared/addresses.json');
@@ -106,70 +115,48 @@ const approveGarage = async (req, res) => {
       adminSigner
     );
 
-    // Check if garage already exists on chain
-    try {
-      const [onChainWallet, name, metadataURI, active] = await garageRegistry.getGarage(checksumWallet);
-      if (onChainWallet !== ethers.ZeroAddress) {
-        return res.status(400).json({ 
-          error: 'Garage already exists on blockchain',
-          onChainData: { name, metadataURI, active }
-        });
-      }
-    } catch (error) {
-      // If getGarage fails, it might mean garage doesn't exist (which is good)
-      if (!error.message.includes('Garage not found') && !error.message.includes('revert')) {
-        console.error('Error checking on-chain garage:', error);
-        throw error;
-      }
-    }
+    console.log('Adding garage to blockchain with details:', {
+      garageWallet: wallet, // This should be the garage's PUBLIC address
+      name: garage.name,
+      metadataURI: garage.metadataURI || ''
+    });
 
-    // Call blockchain to add garage
-    console.log(`Adding garage to blockchain: ${checksumWallet}, ${garage.name}`);
+    // Call blockchain to add garage - pass the GARAGE'S WALLET ADDRESS (not private key)
     const tx = await garageRegistry.addGarage(
-      checksumWallet,
+      wallet, // This should be the garage's public address: 0x3eff1235472c6824061ea0e49587fcc42145bb0a
       garage.name,
       garage.metadataURI || ''
     );
     
-    console.log('Transaction sent, waiting for confirmation...');
-    const receipt = await tx.wait();
-    console.log('Transaction confirmed:', receipt.transactionHash);
+    await tx.wait();
 
     // Update database status
     garage.status = 'APPROVED';
-    garage.approvedAt = new Date();
-    garage.onChainTxHash = receipt.transactionHash;
     await garage.save();
 
-    // Update user role
+    // Also update user role from GARAGE_PENDING to GARAGE
     await User.findOneAndUpdate(
-      { wallet: lowerWallet },
-      { role: 'GARAGE_APPROVED' }
+      { wallet: wallet.toLowerCase() },
+      { role: 'GARAGE' }
     );
 
     res.json({ 
       message: 'Garage approved successfully',
-      transactionHash: receipt.transactionHash,
-      garage: garage
+      transactionHash: tx.hash,
+      garageWallet: wallet
     });
   } catch (error) {
-    console.error('Approve garage error:', error);
+    console.error('Approve garage error details:', error);
     
-    // Specific error handling
-    if (error.message.includes('Garage already exists')) {
-      return res.status(400).json({ error: 'Garage already exists on blockchain' });
-    }
-    if (error.message.includes('access denied') || error.message.includes('AccessControl')) {
-      return res.status(403).json({ error: 'Admin lacks permissions on contract' });
-    }
-    if (error.message.includes('insufficient funds')) {
-      return res.status(400).json({ error: 'Insufficient gas funds' });
-    }
-    if (error.message.includes('nonce') || error.message.includes('replacement')) {
-      return res.status(400).json({ error: 'Transaction nonce issue, try again' });
+    // More detailed error logging
+    if (error.info && error.info.error) {
+      console.error('Blockchain error:', error.info.error);
     }
     
-    res.status(500).json({ error: 'Internal server error: ' + error.message });
+    res.status(500).json({ 
+      error: error.message || 'Internal server error',
+      details: error.info?.error?.message || 'No additional details'
+    });
   }
 };
 

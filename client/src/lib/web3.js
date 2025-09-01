@@ -3,13 +3,39 @@ import { ethers } from 'ethers';
 let provider = null;
 let signer = null;
 
+// Clear any existing Ethereum event listeners
+export const clearEthListeners = () => {
+  if (window.ethereum && window.ethereum.removeAllListeners) {
+    window.ethereum.removeAllListeners();
+  }
+};
+
 export const initWeb3 = async () => {
+  clearEthListeners();
+  
   if (window.ethereum) {
-    provider = new ethers.BrowserProvider(window.ethereum);
-    signer = await provider.getSigner();
-    return true;
+    try {
+      // Request account access
+      const accounts = await window.ethereum.request({ 
+        method: 'eth_requestAccounts' 
+      });
+      
+      provider = new ethers.BrowserProvider(window.ethereum);
+      signer = await provider.getSigner();
+      
+      return true;
+    } catch (error) {
+      console.error('User denied account access:', error);
+      return false;
+    }
   }
   return false;
+};
+
+export const disconnectWeb3 = () => {
+  clearEthListeners();
+  provider = null;
+  signer = null;
 };
 
 export const getProvider = () => {
@@ -37,7 +63,6 @@ export const switchOrAddNetwork = async (chainId) => {
     });
     return true;
   } catch (switchError) {
-    // This error code indicates that the chain has not been added to MetaMask
     if (switchError.code === 4902) {
       try {
         await window.ethereum.request({
@@ -71,4 +96,19 @@ export const signMessage = async (message) => {
     return await signer.signMessage(message);
   }
   throw new Error('No signer available');
+};
+
+// New function to get current accounts without connecting
+export const getCurrentAccounts = async () => {
+  if (window.ethereum) {
+    try {
+      return await window.ethereum.request({ 
+        method: 'eth_accounts' 
+      });
+    } catch (error) {
+      console.error('Error getting accounts:', error);
+      return [];
+    }
+  }
+  return [];
 };

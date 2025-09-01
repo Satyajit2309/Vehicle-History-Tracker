@@ -2,25 +2,29 @@ import React from 'react';
 import axios from 'axios';
 
 const AdminGarageTable = ({ garages, onUpdate }) => {
-  const handleApprove = async (wallet) => {
+  const handleApprove = async (garage) => {
     try {
-      await axios.post(`/api/garages/${wallet}/approve`, {}, {
+      // Make sure we're passing the garage's wallet address, not any private key
+      console.log('Approving garage with wallet:', garage.wallet);
+      
+      const response = await axios.post(`/api/garages/${garage.wallet}/approve`, {}, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem('token')}`
         }
       });
       
-      alert('Garage approved successfully!');
+      alert(`Garage ${garage.name} approved successfully! Transaction: ${response.data.transactionHash}`);
       if (onUpdate) onUpdate();
     } catch (error) {
       console.error('Error approving garage:', error);
-      alert('Failed to approve garage: ' + (error.response?.data?.error || error.message));
+      const errorMsg = error.response?.data?.error || error.response?.data?.details || error.message;
+      alert(`Failed to approve garage: ${errorMsg}`);
     }
   };
 
   const handleReject = async (wallet) => {
     try {
-      await axios.post(`/api/garages/${wallet}/reject`, {}, {
+      await axios.post(`/api/garages/${encodeURIComponent(wallet)}/reject`, {}, {
         headers: {
           Authorization: `Bearer ${localStorage.getItem('token')}`
         }
@@ -58,7 +62,7 @@ const AdminGarageTable = ({ garages, onUpdate }) => {
               Contact
             </th>
             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-              Wallet
+              Wallet Address
             </th>
             <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
               Actions
@@ -87,11 +91,12 @@ const AdminGarageTable = ({ garages, onUpdate }) => {
                 <div className="text-sm text-gray-900">{garage.contactEmail}</div>
               </td>
               <td className="px-6 py-4 whitespace-nowrap">
-                <div className="text-sm text-gray-900">{shortenAddress(garage.wallet)}</div>
+                <div className="text-sm text-gray-900 font-mono">{shortenAddress(garage.wallet)}</div>
+                <div className="text-xs text-gray-500">Full: {garage.wallet}</div>
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                 <button
-                  onClick={() => handleApprove(garage.wallet)}
+                  onClick={() => handleApprove(garage)}
                   className="text-green-600 hover:text-green-900 mr-4"
                 >
                   Approve

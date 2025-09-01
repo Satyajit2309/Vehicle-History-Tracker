@@ -60,6 +60,15 @@ export const Web3Provider = ({ children }) => {
     setChainId(null);
     setIsConnected(false);
     setContracts(null);
+    
+    // Clear any stored wallet connection data
+    if (window.ethereum && window.ethereum.removeAllListeners) {
+      window.ethereum.removeAllListeners();
+    }
+    
+    // Clear localStorage
+    localStorage.removeItem('walletconnect');
+    localStorage.removeItem('WEB3_CONNECT_CACHED_PROVIDER');
   };
 
   useEffect(() => {

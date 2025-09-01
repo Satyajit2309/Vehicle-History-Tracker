@@ -1,11 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useWeb3 } from '../context/Web3Provider';
+import { useAuth } from '../hooks/useAuth';
 import { useGarage } from '../hooks/useGarage';
 import ServiceRecordForm from '../components/ServiceRecordForm';
+import ProtectedRoute from '../components/ProtectedRoute';
 import axios from 'axios';
 
-const GarageDashboard = () => {
+const GarageDashboardContent = () => {
   const { account } = useWeb3();
+  const { user } = useAuth();
   const { garage, isGarage, isLoading, error, refetch } = useGarage();
   const [activeTab, setActiveTab] = useState('status');
   const [applicationData, setApplicationData] = useState({
@@ -249,6 +252,14 @@ const GarageDashboard = () => {
         )}
       </div>
     </div>
+  );
+};
+
+const GarageDashboard = () => {
+  return (
+    <ProtectedRoute requiredRole="GARAGE">
+      <GarageDashboardContent />
+    </ProtectedRoute>
   );
 };
 

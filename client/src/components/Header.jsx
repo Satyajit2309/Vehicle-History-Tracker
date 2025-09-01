@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import ConnectWalletButton from './ConnectWalletButton';
+import UserMenu from './UserMenu';
 
 const Header = () => {
   return (
@@ -18,7 +18,7 @@ const Header = () => {
             <Link to="/admin" className="text-gray-700 hover:text-blue-600">Admin</Link>
           </nav>
           
-          <ConnectWalletButton />
+          <UserMenu />
         </div>
       </div>
     </header>

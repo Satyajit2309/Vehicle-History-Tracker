@@ -9,6 +9,7 @@ import VehicleDetail from './pages/VehicleDetail';
 import GarageDashboard from './pages/GarageDashboard';
 import AdminDashboard from './pages/AdminDashboard';
 import TransferOwnership from './pages/TransferOwnership';
+import ProtectedRoute from './components/ProtectedRoute';
 import './styles/index.css';
 
 function App() {
@@ -23,8 +24,22 @@ function App() {
               <Route path="/scan" element={<ScanPage />} />
               <Route path="/scan/:tokenId" element={<ScanPage />} />
               <Route path="/vehicle/:tokenId" element={<VehicleDetail />} />
-              <Route path="/garage" element={<GarageDashboard />} />
-              <Route path="/admin" element={<AdminDashboard />} />
+              <Route 
+                path="/garage" 
+                element={
+                  <ProtectedRoute requiredRole="GARAGE">
+                    <GarageDashboard />
+                  </ProtectedRoute>
+                } 
+              />
+              <Route 
+                path="/admin" 
+                element={
+                  <ProtectedRoute requiredRole="ADMIN">
+                    <AdminDashboard />
+                  </ProtectedRoute>
+                } 
+              />
               <Route path="/transfer/:tokenId" element={<TransferOwnership />} />
             </Routes>
           </main>

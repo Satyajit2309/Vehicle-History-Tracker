@@ -34,7 +34,7 @@ const applyForGarage = async (req, res) => {
     // Update user role to GARAGE (pending approval)
     await User.findOneAndUpdate(
       { wallet },
-      { role: 'GARAGE' }
+      { role: 'GARAGE_PENDING' }
     );
 
     res.status(201).json({
@@ -56,7 +56,13 @@ const getMyGarage = async (req, res) => {
       return res.status(404).json({ error: 'Garage application not found' });
     }
 
-    const onChainStatus = await blockchainService.isGarage(wallet);
+    // Check on-chain status
+    let onChainStatus = false;
+    try {
+      onChainStatus = await blockchainService.isGarage(wallet);
+    } catch (error) {
+      console.log('On-chain status check failed:', error.message);
+    }
 
     res.json({
       garageDb: garage,
@@ -75,8 +81,9 @@ const approveGarage = async (req, res) => {
   try {
     const { wallet } = req.params;
     const checksumWallet = toChecksumAddress(wallet);
+    const lowerWallet = wallet.toLowerCase();
 
-    const garage = await Garage.findOne({ wallet: wallet.toLowerCase() });
+    const garage = await Garage.findOne({ wallet: lowerWallet });
     if (!garage) {
       return res.status(404).json({ error: 'Garage application not found' });
     }
@@ -99,48 +106,94 @@ const approveGarage = async (req, res) => {
       adminSigner
     );
 
+    // Check if garage already exists on chain
+    try {
+      const [onChainWallet, name, metadataURI, active] = await garageRegistry.getGarage(checksumWallet);
+      if (onChainWallet !== ethers.ZeroAddress) {
+        return res.status(400).json({ 
+          error: 'Garage already exists on blockchain',
+          onChainData: { name, metadataURI, active }
+        });
+      }
+    } catch (error) {
+      // If getGarage fails, it might mean garage doesn't exist (which is good)
+      if (!error.message.includes('Garage not found') && !error.message.includes('revert')) {
+        console.error('Error checking on-chain garage:', error);
+        throw error;
+      }
+    }
+
     // Call blockchain to add garage
+    console.log(`Adding garage to blockchain: ${checksumWallet}, ${garage.name}`);
     const tx = await garageRegistry.addGarage(
       checksumWallet,
       garage.name,
       garage.metadataURI || ''
     );
     
-    await tx.wait();
+    console.log('Transaction sent, waiting for confirmation...');
+    const receipt = await tx.wait();
+    console.log('Transaction confirmed:', receipt.transactionHash);
 
     // Update database status
     garage.status = 'APPROVED';
+    garage.approvedAt = new Date();
+    garage.onChainTxHash = receipt.transactionHash;
     await garage.save();
+
+    // Update user role
+    await User.findOneAndUpdate(
+      { wallet: lowerWallet },
+      { role: 'GARAGE_APPROVED' }
+    );
 
     res.json({ 
       message: 'Garage approved successfully',
-      transactionHash: tx.hash
+      transactionHash: receipt.transactionHash,
+      garage: garage
     });
   } catch (error) {
     console.error('Approve garage error:', error);
-    res.status(500).json({ error: 'Internal server error' });
+    
+    // Specific error handling
+    if (error.message.includes('Garage already exists')) {
+      return res.status(400).json({ error: 'Garage already exists on blockchain' });
+    }
+    if (error.message.includes('access denied') || error.message.includes('AccessControl')) {
+      return res.status(403).json({ error: 'Admin lacks permissions on contract' });
+    }
+    if (error.message.includes('insufficient funds')) {
+      return res.status(400).json({ error: 'Insufficient gas funds' });
+    }
+    if (error.message.includes('nonce') || error.message.includes('replacement')) {
+      return res.status(400).json({ error: 'Transaction nonce issue, try again' });
+    }
+    
+    res.status(500).json({ error: 'Internal server error: ' + error.message });
   }
 };
 
 const rejectGarage = async (req, res) => {
   try {
     const { wallet } = req.params;
+    const lowerWallet = wallet.toLowerCase();
 
-    const garage = await Garage.findOne({ wallet: wallet.toLowerCase() });
+    const garage = await Garage.findOne({ wallet: lowerWallet });
     if (!garage) {
       return res.status(404).json({ error: 'Garage application not found' });
     }
 
     garage.status = 'REJECTED';
+    garage.rejectedAt = new Date();
     await garage.save();
 
     // Revert user role to USER
     await User.findOneAndUpdate(
-      { wallet: wallet.toLowerCase() },
+      { wallet: lowerWallet },
       { role: 'USER' }
     );
 
-    res.json({ message: 'Garage application rejected' });
+    res.json({ message: 'Garage application rejected', garage });
   } catch (error) {
     console.error('Reject garage error:', error);
     res.status(500).json({ error: 'Internal server error' });

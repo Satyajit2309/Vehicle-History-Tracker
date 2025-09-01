@@ -39,6 +39,10 @@ contract VehicleToken is ERC721, AccessControl, Pausable, IVehicleToken {
         emit VehicleMinted(tokenId, vinHash, to);
     }
     
+    function grantManufacturerRole(address wallet) external onlyRole(DEFAULT_ADMIN_ROLE) {
+        _grantRole(MANUFACTURER_ROLE, wallet);
+    }
+    
     function exists(uint256 tokenId) external view returns (bool) {
         return _exists(tokenId);
     }

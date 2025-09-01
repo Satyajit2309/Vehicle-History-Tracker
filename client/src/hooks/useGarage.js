@@ -11,6 +11,11 @@ export const useGarage = () => {
   const { account } = useWeb3();
   const contracts = useContracts();
 
+  const getAuthHeaders = () => {
+    const token = localStorage.getItem('token');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  };
+
   const fetchGarageStatus = async () => {
     if (!account) return;
 
@@ -26,9 +31,7 @@ export const useGarage = () => {
 
       // Fetch application status from backend
       const response = await axios.get('/api/garages/me', {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem('token')}`
-        }
+        headers: getAuthHeaders()
       });
       setGarage(response.data);
     } catch (err) {

@@ -1,11 +1,16 @@
-import { ethers } from "ethers";
-import { useWeb3 } from "../context/Web3Provider";
+// client/src/hooks/useContracts.js
+import { ethers } from 'ethers';
+import { useWeb3 } from '../context/Web3Provider';
 
-// ✅ Import addresses & raw ABIs
-import addresses from "../../../shared/addresses.json";
-import VehicleTokenABI from "../../../shared/abis/VehicleToken.json";
-import ServiceRegistryABI from "../../../shared/abis/ServiceRegistry.json";
-import GarageRegistryABI from "../../../shared/abis/GarageRegistry.json";
+import addresses from '../../../shared/addresses.json';
+import VehicleToken from '../../../shared/abis/VehicleToken.json';
+import ServiceRegistry from '../../../shared/abis/ServiceRegistry.json';
+import GarageRegistry from '../../../shared/abis/GarageRegistry.json';
+
+// Handle Hardhat/Truffle style { abi, bytecode } vs plain ABI array
+const VehicleTokenABI = VehicleToken.abi || VehicleToken;
+const ServiceRegistryABI = ServiceRegistry.abi || ServiceRegistry;
+const GarageRegistryABI = GarageRegistry.abi || GarageRegistry;
 
 export const useContracts = () => {
   const { contracts } = useWeb3();
@@ -18,17 +23,17 @@ export const getContracts = (providerOrSigner) => {
   return {
     vehicleToken: new ethers.Contract(
       addresses.VehicleToken,
-      VehicleTokenABI,   // ✅ Directly the array
+      VehicleTokenABI,
       providerOrSigner
     ),
     serviceRegistry: new ethers.Contract(
       addresses.ServiceRegistry,
-      ServiceRegistryABI, // ✅ Directly the array
+      ServiceRegistryABI,
       providerOrSigner
     ),
     garageRegistry: new ethers.Contract(
       addresses.GarageRegistry,
-      GarageRegistryABI,  // ✅ Directly the array
+      GarageRegistryABI,
       providerOrSigner
     ),
   };

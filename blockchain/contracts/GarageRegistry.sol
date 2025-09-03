@@ -52,7 +52,8 @@ contract GarageRegistry is AccessControl, IGarageRegistry {
     }
     
     function isGarage(address wallet) external view returns (bool) {
-        return garages[wallet].active && hasRole(GARAGE_ROLE, wallet);
+        Garage memory garage = garages[wallet];
+        return garage.active && hasRole(GARAGE_ROLE, wallet);
     }
     
     function getGarage(address wallet) external view returns (

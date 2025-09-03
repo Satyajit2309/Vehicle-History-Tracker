@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useWeb3 } from '../context/Web3Provider';
 import { useAuth } from '../hooks/useAuth';
+import { Link } from 'react-router-dom';
 import LoginModal from './LoginModal';
 
 const UserMenu = () => {
@@ -102,6 +103,14 @@ const UserMenu = () => {
               {account.slice(0, 8)}...{account.slice(-6)}
             </p>
           </div>
+          {/* New Quick Access Link */}
+          <Link
+            to="/my-vehicles"
+            className="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+            onClick={() => setIsMenuOpen(false)}
+          >
+            My Vehicles
+          </Link>
           <button
             onClick={handleSwitchAccount}
             className="block w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"

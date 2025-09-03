@@ -79,9 +79,41 @@ class BlockchainService {
 
   async isGarage(wallet) {
     try {
-      return await this.contracts.garageRegistry.isGarage(wallet);
+      if (!wallet || !this.contracts.garageRegistry) {
+        return false;
+      }
+      
+      const checksumWallet = ethers.getAddress(wallet);
+      
+      // First try the standard approach
+      try {
+        return await this.contracts.garageRegistry.isGarage(checksumWallet);
+      } catch (error) {
+        console.warn('isGarage call failed, using fallback check:', error.message);
+        
+        // Fallback: Check if address has GARAGE_ROLE
+        const GARAGE_ROLE = await this.contracts.garageRegistry.GARAGE_ROLE();
+        const hasRole = await this.contracts.garageRegistry.hasRole(GARAGE_ROLE, checksumWallet);
+        
+        // Also check if garage exists in the mapping
+        try {
+          const garageInfo = await this.contracts.garageRegistry.garages(checksumWallet);
+          return hasRole && garageInfo.active;
+        } catch (garageError) {
+          return hasRole;
+        }
+      }
     } catch (error) {
+      console.error('Error in fallback garage check:', error);
       return false;
+    }
+  }
+  async getVinHash(tokenId) {
+    try {
+      return await this.contracts.vehicleToken.tokenIdToVinHash(tokenId);
+    } catch (error) {
+      console.error('Error getting VIN hash:', error);
+      throw new Error(`Error getting VIN hash: ${error.message}`);
     }
   }
 

@@ -16,13 +16,15 @@ export const useVehicle = (tokenId) => {
     setError(null);
 
     try {
-      // Fetch from backend API which aggregates on-chain data
-      const response = await axios.get(`/api/vehicles/${tokenId}`);
+      // Use absolute URL as temporary workaround
+      const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:4000';
+      const response = await axios.get(`${API_BASE}/api/vehicles/${tokenId}`);
+      
       setVehicle(response.data);
       setRecords(response.data.records || []);
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to fetch vehicle data');
       console.error('Error fetching vehicle:', err);
+      setError(err.response?.data?.error || 'Failed to fetch vehicle data');
     } finally {
       setIsLoading(false);
     }

@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import { ethers } from 'ethers';
 import { initWeb3, getAddress, switchOrAddNetwork } from '../lib/web3';
 import { initContracts } from '../lib/contracts';
 
@@ -18,6 +19,8 @@ export const Web3Provider = ({ children }) => {
   const [isConnected, setIsConnected] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [contracts, setContracts] = useState(null);
+  const [provider, setProvider] = useState(null);
+  const [signer, setSigner] = useState(null);
 
   const connectWallet = async () => {
     try {
@@ -35,16 +38,23 @@ export const Web3Provider = ({ children }) => {
       const targetChainId = import.meta.env.VITE_CHAIN_ID || 1337;
       await switchOrAddNetwork(parseInt(targetChainId));
 
+      // Setup provider & signer
+      const ethersProvider = new ethers.BrowserProvider(window.ethereum);
+      const ethersSigner = await ethersProvider.getSigner();
+
+      setProvider(ethersProvider);
+      setSigner(ethersSigner);
+
       // Get account and chain info
-      const address = await getAddress();
+      const address = await ethersSigner.getAddress();
       const chainId = await window.ethereum.request({ method: 'eth_chainId' });
 
       setAccount(address);
       setChainId(parseInt(chainId, 16));
       setIsConnected(true);
 
-      // Initialize contracts
-      const initializedContracts = await initContracts();
+      // Initialize contracts with signer
+      const initializedContracts = await initContracts(ethersSigner);
       setContracts(initializedContracts);
 
     } catch (error) {
@@ -60,13 +70,13 @@ export const Web3Provider = ({ children }) => {
     setChainId(null);
     setIsConnected(false);
     setContracts(null);
-    
-    // Clear any stored wallet connection data
-    if (window.ethereum && window.ethereum.removeAllListeners) {
+    setProvider(null);
+    setSigner(null);
+
+    if (window.ethereum?.removeAllListeners) {
       window.ethereum.removeAllListeners();
     }
-    
-    // Clear localStorage
+
     localStorage.removeItem('walletconnect');
     localStorage.removeItem('WEB3_CONNECT_CACHED_PROVIDER');
   };
@@ -91,7 +101,6 @@ export const Web3Provider = ({ children }) => {
 
     checkConnection();
 
-    // Listen for account changes
     if (window.ethereum) {
       window.ethereum.on('accountsChanged', (accounts) => {
         if (accounts.length === 0) {
@@ -121,6 +130,8 @@ export const Web3Provider = ({ children }) => {
     isConnected,
     isLoading,
     contracts,
+    provider,
+    signer,
     connectWallet,
     disconnectWallet
   };

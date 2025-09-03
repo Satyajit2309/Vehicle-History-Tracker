@@ -5,14 +5,26 @@ function normalizeVIN(vin) {
     throw new Error('VIN must be a string');
   }
   
-  // Remove spaces and hyphens, convert to uppercase
+  // Remove spaces, hyphens, and convert to uppercase
   const normalized = vin.replace(/[\s-]/g, '').toUpperCase();
   
   if (normalized.length !== 17) {
     throw new Error('VIN must be 17 characters after normalization');
   }
   
+  // Validate it contains only allowed characters
+  if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(normalized)) {
+    throw new Error('VIN contains invalid characters');
+  }
+  
   return normalized;
+}
+
+function toBytes17(vin) {
+  const normalized = normalizeVIN(vin);
+  // Convert to bytes and ensure it's exactly 17 bytes
+  const bytes = ethers.toUtf8Bytes(normalized);
+  return ethers.hexlify(bytes.slice(0, 17));
 }
 
 function hashVIN(vin) {

@@ -87,6 +87,34 @@ const VehicleDetail = () => {
               </div>
             </div>
 
+            {isOwner && (
+              <div className="mb-8">
+                <h2 className="text-xl font-semibold mb-4">Owner Actions</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <h3 className="font-semibold text-blue-800 mb-2">QR Code</h3>
+                    <QRDisplay tokenId={tokenId} />
+                    <p className="text-sm text-blue-600 mt-2">
+                      Share this QR code to allow others to view the vehicle history.
+                    </p>
+                  </div>
+                  
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                    <h3 className="font-semibold text-green-800 mb-2">Transfer Ownership</h3>
+                    <p className="text-sm text-green-600 mb-3">
+                      Transfer this vehicle to another owner.
+                    </p>
+                    <Link 
+                      to={`/transfer/${tokenId}`}
+                      className="btn-primary inline-block"
+                    >
+                      Transfer Vehicle
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
             {/* Ownership Transfer */}
             {isOwner && (
               <div className="mb-8">
@@ -97,6 +125,9 @@ const VehicleDetail = () => {
                 />
               </div>
             )}
+
+            
+            
 
             {/* Service Records */}
             <div>

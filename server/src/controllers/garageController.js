@@ -56,12 +56,23 @@ const getMyGarage = async (req, res) => {
       return res.status(404).json({ error: 'Garage application not found' });
     }
 
-    // Check on-chain status
-    let onChainStatus = false;
-    try {
-      onChainStatus = await blockchainService.isGarage(wallet);
-    } catch (error) {
-      console.log('On-chain status check failed:', error.message);
+    // Check on-chain status to ensure sync
+    const onChainStatus = await blockchainService.isGarage(wallet);
+    
+    // If out of sync, update database
+    if (garage.status === 'APPROVED' && !onChainStatus) {
+      // Garage was approved but not on chain - might need to re-approve
+      console.warn(`Garage ${wallet} is approved in DB but not on chain`);
+    } else if (garage.status !== 'APPROVED' && onChainStatus) {
+      // Garage is on chain but not in DB - update DB
+      garage.status = 'APPROVED';
+      await garage.save();
+      
+      // Also update user role
+      await User.findOneAndUpdate(
+        { wallet },
+        { role: 'GARAGE' }
+      );
     }
 
     res.json({

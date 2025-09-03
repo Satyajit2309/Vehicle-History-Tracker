@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useContracts } from '../hooks/useContracts';
-import axios from 'axios';
+import { useWeb3 } from '../context/Web3Provider';
+import { getContracts } from '../hooks/useContracts';
 
 const ServiceRecordForm = ({ tokenId, onSuccess }) => {
   const [formData, setFormData] = useState({
@@ -11,7 +11,7 @@ const ServiceRecordForm = ({ tokenId, onSuccess }) => {
   });
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
-  const contracts = useContracts();
+  const { signer } = useWeb3();
 
   const handleChange = (e) => {
     setFormData({
@@ -20,38 +20,71 @@ const ServiceRecordForm = ({ tokenId, onSuccess }) => {
     });
   };
 
+  // const handleSubmit = async (e) => {
+  //   e.preventDefault();
+  //   setIsLoading(true);
+  //   setError('');
+  
+  //   try {
+  //     if (!signer) throw new Error('Wallet not connected');
+  
+  //     const contracts = getContracts(signer);
+  //     if (!contracts?.serviceRegistry) {
+  //       throw new Error('Service registry contract not available');
+  //     }
+  
+  //     // ✅ Pass tuple struct as array (matches RecordInput in ABI)
+  //     const tx = await contracts.serviceRegistry.addRecord(tokenId, [
+  //       formData.workType,
+  //       formData.summary,
+  //       formData.ipfsCID,
+  //       parseInt(formData.odometer)
+  //     ]);
+  
+  //     await tx.wait();
+  
+  //     setFormData({ workType: '', summary: '', odometer: '', ipfsCID: '' });
+  //     if (onSuccess) onSuccess();
+  //     alert('Service record added successfully!');
+  //   } catch (err) {
+  //     setError(err.message || 'Failed to add service record');
+  //     console.error('Error adding service record:', err);
+  //   } finally {
+  //     setIsLoading(false);
+  //   }
+  // };
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsLoading(true);
     setError('');
-
+  
     try {
-      if (!contracts?.serviceRegistry) {
-        throw new Error('Contracts not initialized');
+      if (!signer) throw new Error('Wallet not connected');
+  
+      const contracts = getContracts(signer);
+      if (!contracts?.serviceRegistry) throw new Error('Service registry contract not available');
+  
+      console.log("ABI functions:", contracts.serviceRegistry.interface.fragments.map(f => f.name));
+  
+      // Double-check the function exists
+      if (!contracts.serviceRegistry.addRecord) {
+        throw new Error("addRecord not found in ABI. Check your ABI file.");
       }
-
+  
       const tx = await contracts.serviceRegistry.addRecord(tokenId, {
         workType: formData.workType,
         summary: formData.summary,
         ipfsCID: formData.ipfsCID,
         odometer: parseInt(formData.odometer)
       });
-
+  
+      console.log("Transaction:", tx);
+  
       await tx.wait();
-      
-      setFormData({
-        workType: '',
-        summary: '',
-        odometer: '',
-        ipfsCID: ''
-      });
-
-      if (onSuccess) {
-        onSuccess();
-      }
-
+  
+      setFormData({ workType: '', summary: '', odometer: '', ipfsCID: '' });
+      if (onSuccess) onSuccess();
       alert('Service record added successfully!');
-
     } catch (err) {
       setError(err.message || 'Failed to add service record');
       console.error('Error adding service record:', err);
@@ -59,17 +92,18 @@ const ServiceRecordForm = ({ tokenId, onSuccess }) => {
       setIsLoading(false);
     }
   };
+  
 
   return (
     <div className="vehicle-card">
       <h2 className="text-xl font-semibold mb-4">Add Service Record</h2>
-      
+
       {error && (
         <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
           {error}
         </div>
       )}
-      
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>
           <label className="form-label">Work Type</label>
@@ -80,10 +114,9 @@ const ServiceRecordForm = ({ tokenId, onSuccess }) => {
             onChange={handleChange}
             className="form-input"
             required
-            placeholder="e.g., Oil Change, Brake Service"
           />
         </div>
-        
+
         <div>
           <label className="form-label">Summary</label>
           <textarea
@@ -93,12 +126,11 @@ const ServiceRecordForm = ({ tokenId, onSuccess }) => {
             className="form-input"
             rows="3"
             required
-            placeholder="Detailed description of the service performed..."
           />
         </div>
-        
+
         <div>
-          <label className="form-label">Odometer Reading</label>
+          <label className="form-label">Odometer</label>
           <input
             type="number"
             name="odometer"
@@ -106,10 +138,9 @@ const ServiceRecordForm = ({ tokenId, onSuccess }) => {
             onChange={handleChange}
             className="form-input"
             required
-            placeholder="Current mileage"
           />
         </div>
-        
+
         <div>
           <label className="form-label">IPFS CID (Optional)</label>
           <input
@@ -118,10 +149,9 @@ const ServiceRecordForm = ({ tokenId, onSuccess }) => {
             value={formData.ipfsCID}
             onChange={handleChange}
             className="form-input"
-            placeholder="Qm... for documents/photos"
           />
         </div>
-        
+
         <button
           type="submit"
           disabled={isLoading}
